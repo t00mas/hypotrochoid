@@ -96,16 +96,16 @@
   <div class="field">
     <label>Fixed circle R <span class="val" id="RVal">5</span></label>
     <div class="row">
-      <input type="range" id="R" min="1" max="20" step="1" value="5">
-      <input type="number" id="Rnum" min="1" max="200" step="1" value="5">
+      <input type="range" id="R" min="0.1" max="20" step="0.1" value="5">
+      <input type="number" id="Rnum" min="0.1" max="200" step="0.1" value="5">
     </div>
   </div>
 
   <div class="field">
     <label>Rolling circle r <span class="val" id="rVal">3</span></label>
     <div class="row">
-      <input type="range" id="r" min="1" max="20" step="1" value="3">
-      <input type="number" id="rnum" min="1" max="200" step="1" value="3">
+      <input type="range" id="r" min="0.1" max="20" step="0.1" value="3">
+      <input type="number" id="rnum" min="0.1" max="200" step="0.1" value="3">
     </div>
   </div>
 
@@ -186,11 +186,24 @@ const presets = [
 
 function gcd(a, b) { a = Math.round(a); b = Math.round(b); while (b) { [a, b] = [b, a % b]; } return a; }
 
-// full turns of base circle to close the curve
+// full turns of base circle to close the curve.
+// works for decimals: scale R,r to integers by their decimal precision, then gcd.
 function period() {
-  const g = gcd(state.R, state.r);
-  return (state.r / g) * 2 * Math.PI;   // t range: r/gcd(R,r) * 2pi ... yields R/g cusps
+  const decimals = Math.max(decimalsOf(state.R), decimalsOf(state.r));
+  const scale = Math.pow(10, decimals);
+  const Ri = Math.round(state.R * scale);
+  const ri = Math.round(state.r * scale);
+  const g = gcd(Ri, ri) || 1;
+  const turns = ri / g;                    // integer number of base turns to close
+  return Math.min(turns, MAX_TURNS) * 2 * Math.PI;   // cap so near-irrational ratios still draw
 }
+
+function decimalsOf(n) {
+  const s = String(n);
+  const i = s.indexOf('.');
+  return i === -1 ? 0 : s.length - i - 1;
+}
+const MAX_TURNS = 200;   // ceiling for ratios that don't close quickly
 
 function fit() {
   // scale so curve fits canvas with margin
@@ -327,7 +340,7 @@ function bindPaired(rangeId, numId, valId, key) {
   const num = document.getElementById(numId);
   const val = document.getElementById(valId);
   const set = (v) => {
-    v = Math.max(1, Math.round(v));
+    v = Math.max(0.1, Math.round(v * 10) / 10);   // 0.1 step
     state[key] = v;
     range.value = Math.min(v, range.max);
     num.value = v;
@@ -358,7 +371,8 @@ playBtn.addEventListener('click', () => {
 document.getElementById('resetBtn').addEventListener('click', reset);
 
 function updateInfo() {
-  document.getElementById('turns').textContent = state.R / gcd(state.R, state.r);
+  const turns = Math.round(period() / (2 * Math.PI));
+  document.getElementById('turns').textContent = turns >= MAX_TURNS ? MAX_TURNS + '+ (capped)' : turns;
 }
 
 // push all controls from current state (used by presets + URL load)
@@ -393,8 +407,8 @@ function loadFromURL() {
   const q = new URLSearchParams(location.hash.slice(1));
   if (![...q].length) return;
   const num = (k, def) => { const v = parseFloat(q.get(k)); return Number.isFinite(v) ? v : def; };
-  state.R = Math.max(1, Math.round(num('R', state.R)));
-  state.r = Math.max(1, Math.round(num('r', state.r)));
+  state.R = Math.max(0.1, num('R', state.R));
+  state.r = Math.max(0.1, num('r', state.r));
   state.d = num('d', state.d);
   state.speed = num('s', state.speed);
   if (q.get('c')) state.color = '#' + q.get('c');
