@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hypotrochoid Drawer</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #1a1d24;
+    --border: #2a2e38;
+    --text: #e6e9ef;
+    --muted: #8b93a3;
+    --accent: #5b9dff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+  }
+  aside {
+    width: 300px;
+    flex-shrink: 0;
+    padding: 20px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    min-width: 0;
+  }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 12px; margin: 0 0 20px; }
+  .field { margin-bottom: 16px; }
+  label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: var(--muted);
+  }
+  label span.val { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=number] {
+    width: 70px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input[type=color] {
+    width: 100%; height: 34px; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--bg); cursor: pointer;
+  }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .buttons { display: flex; gap: 8px; margin: 20px 0; }
+  button {
+    flex: 1;
+    padding: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #071018; font-weight: 600; }
+  .info {
+    font-size: 12px; color: var(--muted); line-height: 1.6;
+    border-top: 1px solid var(--border); padding-top: 16px; margin-top: 8px;
+  }
+  .info code { color: var(--accent); }
+  canvas { background: var(--bg); border-radius: 8px; max-width: 100%; max-height: 100%; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button { flex: 0 0 auto; padding: 5px 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Hypotrochoid Drawer</h1>
+  <p class="sub">Point at distance d from center of a circle radius r rolling inside a fixed circle radius R.</p>
+
+  <div class="field">
+    <label>Fixed circle R <span class="val" id="RVal">5</span></label>
+    <div class="row">
+      <input type="range" id="R" min="1" max="20" step="1" value="5">
+      <input type="number" id="Rnum" min="1" max="200" step="1" value="5">
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Rolling circle r <span class="val" id="rVal">3</span></label>
+    <div class="row">
+      <input type="range" id="r" min="1" max="20" step="1" value="3">
+      <input type="number" id="rnum" min="1" max="200" step="1" value="3">
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Pen distance d <span class="val" id="dVal">5</span></label>
+    <input type="range" id="d" min="0" max="20" step="0.1" value="5">
+  </div>
+
+  <div class="field">
+    <label>Speed <span class="val" id="speedVal">1.0×</span></label>
+    <input type="range" id="speed" min="0.1" max="5" step="0.1" value="1">
+  </div>
+
+  <div class="field">
+    <label>Curve color</label>
+    <input type="color" id="color" value="#5b9dff">
+  </div>
+
+  <div class="field">
+    <label class="row" style="justify-content:flex-start; gap:8px; cursor:pointer;">
+      <input type="checkbox" id="rainbow"> Rainbow (color shifts as it draws)
+    </label>
+  </div>
+
+  <div class="field">
+    <label class="row" style="justify-content:flex-start; gap:8px; cursor:pointer;">
+      <input type="checkbox" id="showGears" checked> Show rolling circle
+    </label>
+  </div>
+
+  <div class="buttons">
+    <button class="primary" id="playBtn">Pause</button>
+    <button id="resetBtn">Reset</button>
+    <button id="linkBtn">Copy link</button>
+  </div>
+
+  <div class="field">
+    <label>Presets</label>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="info">
+    Period repeats every <code id="turns">3</code> full turns
+    (R/gcd(R,r) revolutions of the base circle).
+    <br><br>
+    <code>x = (R−r)cos t + d·cos((R−r)/r·t)</code><br>
+    <code>y = (R−r)sin t − d·sin((R−r)/r·t)</code>
+  </div>
+</aside>
+
+<main>
+  <canvas id="canvas" width="800" height="800"></canvas>
+</main>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+const state = {
+  R: 5, r: 3, d: 5,
+  speed: 1,
+  color: '#5b9dff',
+  showGears: true,
+  rainbow: false,
+  playing: true,
+  t: 0,          // dot phase (wraps 0..T)
+  progress: 0,   // drawn curve length (grows to T, then stays)
+};
+
+const presets = [
+  { name: 'Classic', R: 5, r: 3, d: 5 },
+  { name: 'Star',    R: 8, r: 3, d: 4 },
+  { name: 'Rose',    R: 7, r: 4, d: 7 },
+  { name: 'Web',     R: 13, r: 5, d: 8 },
+  { name: 'Loops',   R: 10, r: 3, d: 12 },
+  { name: 'Spiro',   R: 11, r: 7, d: 9 },
+];
+
+function gcd(a, b) { a = Math.round(a); b = Math.round(b); while (b) { [a, b] = [b, a % b]; } return a; }
+
+// full turns of base circle to close the curve
+function period() {
+  const g = gcd(state.R, state.r);
+  return (state.r / g) * 2 * Math.PI;   // t range: r/gcd(R,r) * 2pi ... yields R/g cusps
+}
+
+function fit() {
+  // scale so curve fits canvas with margin
+  const maxRadius = Math.abs(state.R - state.r) + state.d;
+  const margin = 40;
+  const half = Math.min(canvas.width, canvas.height) / 2 - margin;
+  return maxRadius === 0 ? 1 : half / maxRadius;
+}
+
+function point(t, scale) {
+  const { R, r, d } = state;
+  const k = R - r;
+  const x = k * Math.cos(t) + d * Math.cos((k / r) * t);
+  const y = k * Math.sin(t) - d * Math.sin((k / r) * t);
+  return [canvas.width / 2 + x * scale, canvas.height / 2 - y * scale];
+}
+
+let lastTime = null;
+
+function frame(now) {
+  if (lastTime === null) lastTime = now;
+  const dt = (now - lastTime) / 1000;
+  lastTime = now;
+
+  const scale = fit();
+  const T = period();
+
+  if (state.playing) {
+    const step = dt * state.speed * (T / 4);   // ~4s per full curve at 1x
+    state.t += step;
+    if (state.t > T) state.t -= T;             // dot phase wraps, keeps moving
+    if (state.progress < T) state.progress = Math.min(T, state.progress + step); // curve grows once, stays
+  }
+
+  draw(scale, T);
+  requestAnimationFrame(frame);
+}
+
+function draw(scale, T) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // faint fixed circle
+  if (state.showGears) {
+    ctx.strokeStyle = 'rgba(139,147,163,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, canvas.height / 2, state.R * scale, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  // the curve up to current progress
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const steps = 2000;
+  const drawnT = Math.min(state.progress, T);
+  const n = Math.max(2, Math.ceil(steps * (drawnT / T)));
+
+  if (state.rainbow) {
+    // per-segment stroke, hue follows fraction along full curve
+    let prev = point(0, scale);
+    for (let i = 1; i <= n; i++) {
+      const frac = i / steps;                 // hue tied to curve position, not draw amount
+      const t = (drawnT * i) / n;
+      const cur = point(t, scale);
+      ctx.strokeStyle = `hsl(${(frac * 360) % 360}, 85%, 60%)`;
+      ctx.beginPath();
+      ctx.moveTo(prev[0], prev[1]);
+      ctx.lineTo(cur[0], cur[1]);
+      ctx.stroke();
+      prev = cur;
+    }
+  } else {
+    ctx.strokeStyle = state.color;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const t = (drawnT * i) / n;
+      const [px, py] = point(t, scale);
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // rolling circle + pen at current position
+  if (state.showGears) {
+    const { R, r, d } = state;
+    const k = R - r;
+    // center of rolling circle
+    const cx = canvas.width / 2 + k * Math.cos(state.t) * scale;
+    const cy = canvas.height / 2 - k * Math.sin(state.t) * scale;
+
+    ctx.strokeStyle = 'rgba(139,147,163,0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * scale, 0, 2 * Math.PI);
+    ctx.stroke();
+
+    const [px, py] = point(state.t, scale);
+    // arm from rolling center to pen
+    ctx.strokeStyle = 'rgba(139,147,163,0.7)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    // pen dot
+    ctx.fillStyle = state.rainbow
+      ? `hsl(${((state.t / T) * 360) % 360}, 85%, 60%)`
+      : state.color;
+    ctx.beginPath();
+    ctx.arc(px, py, 4, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+}
+
+// ---- controls ----
+function reset() { state.t = 0; state.progress = 0; lastTime = null; }
+
+function bindRange(id, valId, key, fmt, extra) {
+  const el = document.getElementById(id);
+  const val = document.getElementById(valId);
+  el.addEventListener('input', () => {
+    state[key] = parseFloat(el.value);
+    if (val) val.textContent = fmt ? fmt(state[key]) : state[key];
+    if (extra) extra();
+    if (key !== 'speed' && key !== 'color') reset();
+    updateInfo();
+    updateURL();
+  });
+}
+
+// R and r have paired number inputs
+function bindPaired(rangeId, numId, valId, key) {
+  const range = document.getElementById(rangeId);
+  const num = document.getElementById(numId);
+  const val = document.getElementById(valId);
+  const set = (v) => {
+    v = Math.max(1, Math.round(v));
+    state[key] = v;
+    range.value = Math.min(v, range.max);
+    num.value = v;
+    val.textContent = v;
+    reset();
+    updateInfo();
+    updateURL();
+  };
+  range.addEventListener('input', () => set(parseFloat(range.value)));
+  num.addEventListener('input', () => set(parseFloat(num.value || 1)));
+}
+
+bindPaired('R', 'Rnum', 'RVal', 'R');
+bindPaired('r', 'rnum', 'rVal', 'r');
+bindRange('d', 'dVal', 'd', v => v.toFixed(1));
+bindRange('speed', 'speedVal', 'speed', v => v.toFixed(1) + '×');
+
+document.getElementById('color').addEventListener('input', e => { state.color = e.target.value; updateURL(); });
+document.getElementById('showGears').addEventListener('change', e => { state.showGears = e.target.checked; updateURL(); });
+document.getElementById('rainbow').addEventListener('change', e => { state.rainbow = e.target.checked; updateURL(); });
+
+const playBtn = document.getElementById('playBtn');
+playBtn.addEventListener('click', () => {
+  state.playing = !state.playing;
+  playBtn.textContent = state.playing ? 'Pause' : 'Play';
+  if (state.playing) lastTime = null;
+});
+document.getElementById('resetBtn').addEventListener('click', reset);
+
+function updateInfo() {
+  document.getElementById('turns').textContent = state.R / gcd(state.R, state.r);
+}
+
+// push all controls from current state (used by presets + URL load)
+function syncUI() {
+  const R = document.getElementById('R'), Rnum = document.getElementById('Rnum');
+  R.value = Math.min(state.R, R.max); Rnum.value = state.R;
+  document.getElementById('RVal').textContent = state.R;
+  const r = document.getElementById('r'), rnum = document.getElementById('rnum');
+  r.value = Math.min(state.r, r.max); rnum.value = state.r;
+  document.getElementById('rVal').textContent = state.r;
+  document.getElementById('d').value = state.d;
+  document.getElementById('dVal').textContent = state.d.toFixed(1);
+  document.getElementById('speed').value = state.speed;
+  document.getElementById('speedVal').textContent = state.speed.toFixed(1) + '×';
+  document.getElementById('color').value = state.color;
+  document.getElementById('showGears').checked = state.showGears;
+  document.getElementById('rainbow').checked = state.rainbow;
+  updateInfo();
+}
+
+// ---- permalink ----
+function updateURL() {
+  const q = new URLSearchParams({
+    R: state.R, r: state.r, d: state.d, s: state.speed,
+    c: state.color.replace('#', ''), g: state.showGears ? 1 : 0,
+    rb: state.rainbow ? 1 : 0,
+  });
+  history.replaceState(null, '', '#' + q.toString());
+}
+
+function loadFromURL() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (![...q].length) return;
+  const num = (k, def) => { const v = parseFloat(q.get(k)); return Number.isFinite(v) ? v : def; };
+  state.R = Math.max(1, Math.round(num('R', state.R)));
+  state.r = Math.max(1, Math.round(num('r', state.r)));
+  state.d = num('d', state.d);
+  state.speed = num('s', state.speed);
+  if (q.get('c')) state.color = '#' + q.get('c');
+  if (q.get('g') !== null) state.showGears = q.get('g') === '1';
+  if (q.get('rb') !== null) state.rainbow = q.get('rb') === '1';
+  reset();
+}
+
+// presets
+const presetBox = document.getElementById('presets');
+presets.forEach(p => {
+  const b = document.createElement('button');
+  b.textContent = p.name;
+  b.addEventListener('click', () => {
+    state.R = p.R; state.r = p.r; state.d = p.d;
+    syncUI();
+    reset();
+    updateURL();
+  });
+  presetBox.appendChild(b);
+});
+
+const linkBtn = document.getElementById('linkBtn');
+linkBtn.addEventListener('click', async () => {
+  updateURL();
+  try { await navigator.clipboard.writeText(location.href); linkBtn.textContent = 'Copied!'; }
+  catch { linkBtn.textContent = 'Copy failed'; }
+  setTimeout(() => linkBtn.textContent = 'Copy link', 1200);
+});
+
+loadFromURL();
+syncUI();
+updateURL();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
